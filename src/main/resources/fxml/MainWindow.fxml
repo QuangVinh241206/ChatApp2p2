@@ -6,78 +6,290 @@
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Priority?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane xmlns="http://javafx.com/javafx/22"
+<BorderPane fx:id="rootPane"
+            xmlns="http://javafx.com/javafx/22"
             xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.p2p.chat.ui.controller.MainController"
             styleClass="app-shell">
 
-    <!-- Left Sidebar: Local Peer Info & Local Radar / Peers -->
+    <!-- Left: Navigation Rail + Peer/Group Sidebar -->
     <left>
-        <VBox spacing="12" prefWidth="280" styleClass="sidebar">
-            <padding>
-                <Insets top="16" right="14" bottom="16" left="14"/>
-            </padding>
+        <HBox>
+            <!-- Navigation Rail (Ikonli Feather) -->
+            <VBox alignment="TOP_CENTER" spacing="10" prefWidth="60" styleClass="nav-rail">
+                <StackPane styleClass="nav-brand-badge">
+                    <FontIcon iconLiteral="fth-wifi" iconSize="20"/>
+                </StackPane>
 
-            <Label text="ChatApp2p2" styleClass="brand-title"/>
-            <Label fx:id="localPeerLabel" text="Local Node..." styleClass="muted-text" wrapText="true"/>
+                <Separator>
+                    <VBox.margin>
+                        <Insets top="4" bottom="4"/>
+                    </VBox.margin>
+                </Separator>
 
-            <HBox spacing="8">
-                <Label fx:id="nodeStatusBadge" text="P2P: Starting..." styleClass="status-pill"/>
-                <Label fx:id="mongoStatusBadge" text="MongoDB: ..." styleClass="status-pill"/>
-            </HBox>
+                <Button fx:id="navChatBtn" onAction="#onShowChatView" styleClass="rail-button" accessibleText="Chat Workspace">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-message-square" iconSize="19"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Chat &amp; File Transfer"/>
+                    </tooltip>
+                </Button>
 
-            <Separator/>
+                <Button fx:id="navRadarBtn" onAction="#onShowRadarView" styleClass="rail-button" accessibleText="Local Radar">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-radio" iconSize="19"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Local Radar (LAN Discovery)"/>
+                    </tooltip>
+                </Button>
 
-            <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="Local Radar (Peers)" styleClass="section-header"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Button text="Scan" onAction="#onScanRadar" styleClass="accent-button"/>
-            </HBox>
+                <Button fx:id="navHistoryBtn" onAction="#onShowHistoryView" styleClass="rail-button" accessibleText="Transfer History">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-clock" iconSize="19"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Transfer History (Phase 4)"/>
+                    </tooltip>
+                </Button>
 
-            <ListView fx:id="peerListView" VBox.vgrow="ALWAYS"/>
-        </VBox>
+                <Button fx:id="navSettingsBtn" onAction="#onShowSettingsView" styleClass="rail-button" accessibleText="Settings">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-settings" iconSize="19"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Settings &amp; Appearance"/>
+                    </tooltip>
+                </Button>
+
+                <Region VBox.vgrow="ALWAYS"/>
+
+                <Button fx:id="themeToggleBtn" onAction="#onToggleTheme" styleClass="rail-button" accessibleText="Toggle Dark or Light Theme">
+                    <graphic>
+                        <FontIcon fx:id="themeToggleIcon" iconLiteral="fth-sun" iconSize="19"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Switch Light / Dark Theme"/>
+                    </tooltip>
+                </Button>
+            </VBox>
+
+            <!-- Peer & Group Sidebar -->
+            <VBox spacing="12" prefWidth="268" styleClass="sidebar">
+                <padding>
+                    <Insets top="14" right="12" bottom="14" left="12"/>
+                </padding>
+
+                <!-- Local Node Card -->
+                <HBox spacing="10" alignment="CENTER_LEFT" styleClass="local-node-card">
+                    <StackPane styleClass="avatar-circle">
+                        <Label fx:id="localPeerAvatarLabel" text="P" styleClass="avatar-circle-label"/>
+                    </StackPane>
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label fx:id="localPeerNameLabel" text="Local Peer" styleClass="primary-text"/>
+                        <Label fx:id="localPeerAddressLabel" text="127.0.0.1:9001" styleClass="muted-text"/>
+                    </VBox>
+                </HBox>
+
+                <!-- Search Filter -->
+                <TextField fx:id="sidebarSearchField"
+                           promptText="Filter peers or groups..."
+                           styleClass="search-field"/>
+
+                <!-- Direct Peers Section -->
+                <HBox alignment="CENTER_LEFT" spacing="6">
+                    <Label text="PEERS" styleClass="section-header"/>
+                    <Label fx:id="peerCountBadge" text="0" styleClass="count-badge"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button onAction="#onOpenManualConnect" styleClass="icon-button" accessibleText="Connect Manually">
+                        <graphic>
+                            <FontIcon iconLiteral="fth-link-2" iconSize="14"/>
+                        </graphic>
+                        <tooltip>
+                            <Tooltip text="Connect Manually (IP:Port)"/>
+                        </tooltip>
+                    </Button>
+                    <Button onAction="#onScanRadar" styleClass="icon-button" accessibleText="Scan Local Radar">
+                        <graphic>
+                            <FontIcon iconLiteral="fth-refresh-cw" iconSize="14"/>
+                        </graphic>
+                        <tooltip>
+                            <Tooltip text="Scan LAN Peers"/>
+                        </tooltip>
+                    </Button>
+                </HBox>
+
+                <ListView fx:id="peerListView" styleClass="sidebar-list" VBox.vgrow="ALWAYS"/>
+
+                <Separator/>
+
+                <!-- Groups Section -->
+                <HBox alignment="CENTER_LEFT" spacing="6">
+                    <Label text="GROUPS" styleClass="section-header"/>
+                    <Label fx:id="groupCountBadge" text="0" styleClass="count-badge"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button onAction="#onCreateGroup" styleClass="icon-button" accessibleText="Create Group">
+                        <graphic>
+                            <FontIcon iconLiteral="fth-plus" iconSize="14"/>
+                        </graphic>
+                        <tooltip>
+                            <Tooltip text="Create P2P Group"/>
+                        </tooltip>
+                    </Button>
+                </HBox>
+
+                <ListView fx:id="groupListView" styleClass="sidebar-list" prefHeight="140"/>
+            </VBox>
+        </HBox>
     </left>
 
-    <!-- Center Workspace: Chat + Drag & Drop Folder Zone -->
+    <!-- Center: Header + Switchable View Stack -->
     <center>
-        <VBox fx:id="chatDropContainer" spacing="12" styleClass="workspace">
-            <padding>
-                <Insets top="16" right="16" bottom="16" left="16"/>
-            </padding>
+        <VBox styleClass="workspace">
+            <!-- Top Header Bar with Status Pills -->
+            <HBox alignment="CENTER_LEFT" spacing="12" styleClass="workspace-header">
+                <VBox spacing="2" HBox.hgrow="ALWAYS">
+                    <Label fx:id="activeChatTitle" text="Pure P2P Workspace" styleClass="chat-title"/>
+                    <Label fx:id="activeChatSubtitle" text="Select a peer from Sidebar or Local Radar to start" styleClass="muted-text"/>
+                </VBox>
 
-            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="workspace-header">
-                <Label fx:id="activeChatTitle" text="Pure P2P Workspace (Drop files/folders anywhere)" styleClass="chat-title"/>
+                <Button fx:id="manageGroupBtn" text="Group" onAction="#onManageGroup" visible="false" managed="false" styleClass="secondary-button">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-users" iconSize="14"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="View Members / Invite / Leave Group"/>
+                    </tooltip>
+                </Button>
+
+                <Label fx:id="nodeStatusBadge" text="P2P: Starting..." styleClass="status-pill"/>
+                <Label fx:id="mongoStatusBadge" text="MongoDB: Checking..." styleClass="status-pill"/>
+
+                <Button fx:id="inspectorToggleBtn" onAction="#onToggleInspector" styleClass="icon-button" accessibleText="Toggle Inspector">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-sliders" iconSize="16"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="Toggle Right Inspector"/>
+                    </tooltip>
+                </Button>
             </HBox>
 
-            <ListView fx:id="chatListView" VBox.vgrow="ALWAYS"/>
+            <!-- Switchable Center Content -->
+            <StackPane fx:id="centerStack" VBox.vgrow="ALWAYS">
+                <!-- 1. Chat + Drag & Drop Workspace -->
+                <StackPane fx:id="chatDropContainer" styleClass="workspace">
+                    <VBox spacing="12" styleClass="workspace">
+                        <padding>
+                            <Insets top="14" right="16" bottom="14" left="16"/>
+                        </padding>
 
-            <HBox spacing="8" alignment="CENTER_LEFT">
-                <Button text="Attach File" onAction="#onAttachFile"/>
-                <Button fx:id="recordVoiceButton" text="Voice" onAction="#onToggleVoiceRecord"/>
-                <TextField fx:id="messageInput"
-                           promptText="Type a P2P message or drop files / folders here..."
-                           onAction="#onSendText"
-                           HBox.hgrow="ALWAYS"/>
-                <Button text="Send" onAction="#onSendText" styleClass="accent-button"/>
-            </HBox>
+                        <ListView fx:id="chatListView" styleClass="sidebar-list" VBox.vgrow="ALWAYS"/>
+
+                        <!-- Live Voice Recording Bar -->
+                        <HBox fx:id="voiceRecordingBar" spacing="10" alignment="CENTER_LEFT" visible="false" managed="false" styleClass="voice-recording-bar">
+                            <Circle fx:id="recordingDot" radius="5" styleClass="recording-dot"/>
+                            <Label text="Recording Voice..." styleClass="primary-text"/>
+                            <HBox fx:id="voiceWaveBox" spacing="3" alignment="CENTER" prefHeight="18"/>
+                            <Label fx:id="voiceTimerLabel" text="00:00" styleClass="primary-text"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Cancel" onAction="#onCancelVoiceRecord" styleClass="secondary-button"/>
+                            <Button text="Stop &amp; Send" onAction="#onToggleVoiceRecord" styleClass="primary-button">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-send" iconSize="14"/>
+                                </graphic>
+                            </Button>
+                        </HBox>
+
+                        <HBox fx:id="composerBar" spacing="8" alignment="CENTER_LEFT" styleClass="composer-bar">
+                            <Button onAction="#onAttachFile" styleClass="secondary-button" accessibleText="Attach File">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-paperclip" iconSize="15"/>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="Attach File(s)"/>
+                                </tooltip>
+                            </Button>
+                            <Button onAction="#onAttachImage" styleClass="secondary-button" accessibleText="Send Image">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-image" iconSize="15"/>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="Send Image Inline"/>
+                                </tooltip>
+                            </Button>
+                            <Button onAction="#onAttachFolder" styleClass="secondary-button" accessibleText="Attach Folder">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-folder-plus" iconSize="15"/>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="Send Folder (Auto-ZIP)"/>
+                                </tooltip>
+                            </Button>
+                            <Button fx:id="recordVoiceButton" text="Voice" onAction="#onToggleVoiceRecord" styleClass="secondary-button">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-mic" iconSize="15"/>
+                                </graphic>
+                            </Button>
+                            <TextField fx:id="messageInput"
+                                       promptText="Type a P2P message or drop files / folders anywhere..."
+                                       onAction="#onSendText"
+                                       styleClass="search-field"
+                                       HBox.hgrow="ALWAYS"/>
+                            <Button text="Send" onAction="#onSendText" styleClass="primary-button">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-send" iconSize="15"/>
+                                </graphic>
+                            </Button>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Visual Drag & Drop Overlay -->
+                    <StackPane fx:id="dropOverlay" visible="false" managed="false" mouseTransparent="true" styleClass="dropzone-overlay">
+                        <StackPane.margin>
+                            <Insets top="14" right="16" bottom="14" left="16"/>
+                        </StackPane.margin>
+                        <VBox alignment="CENTER" spacing="10" maxWidth="340" maxHeight="180" styleClass="dropzone-card">
+                            <FontIcon iconLiteral="fth-upload-cloud" iconSize="36"/>
+                            <Label text="Drop Files or Folders to Send" styleClass="chat-title"/>
+                            <Label text="Folders will be compressed on-the-fly via P2P" styleClass="muted-text"/>
+                        </VBox>
+                    </StackPane>
+                </StackPane>
+
+                <!-- 2. Local Radar View -->
+                <VBox fx:id="radarContainer" visible="false" managed="false" styleClass="workspace"/>
+
+                <!-- 3. History View (Phase 4) -->
+                <VBox fx:id="historyContainer" visible="false" managed="false" styleClass="workspace"/>
+
+                <!-- 4. Settings View (Phase 4) -->
+                <VBox fx:id="settingsContainer" visible="false" managed="false" styleClass="workspace"/>
+            </StackPane>
         </VBox>
     </center>
 
-    <!-- Right Inspector: Transfers, Swarm Visualizer & Live Media Preview -->
+    <!-- Right: Inspector (Transfers, Swarm Visualizer & Live Media Preview) -->
     <right>
-        <VBox fx:id="inspectorContainer" spacing="12" prefWidth="320" styleClass="inspector-panel">
+        <VBox fx:id="inspectorContainer" spacing="12" prefWidth="310" styleClass="inspector-panel">
             <padding>
-                <Insets top="16" right="14" bottom="16" left="14"/>
+                <Insets top="14" right="14" bottom="14" left="14"/>
             </padding>
 
-            <Label text="Active Transfers" styleClass="section-header"/>
-            <ListView fx:id="transferListView" prefHeight="180"/>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label text="ACTIVE TRANSFERS" styleClass="section-header"/>
+            </HBox>
+            <ListView fx:id="transferListView" prefHeight="210" styleClass="sidebar-list"/>
             <Separator/>
         </VBox>
     </right>
