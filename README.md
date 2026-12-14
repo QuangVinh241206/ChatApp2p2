@@ -99,7 +99,12 @@ ChatApp2p2/
     │   │   │   ├── protocol/                #   PacketType, ProtocolFrame, ProtocolCodec, JsonCodec, *Payload
     │   │   │   ├── tcp/                     #   TcpControlServer, PeerConnection, PeerConnectionManager, FrameHandler
     │   │   │   └── discovery/               #   UdpRadarService (Local Radar UDP PING/PONG)
-    │   │   ├── transfer/                    # [BACKEND - Member A] ChunkTransferEngine, OnTheFlyZipper, AutoRecovery, SwarmMetricsTracker
+    │   │   ├── transfer/                    # [BACKEND - Member A]
+    │   │   │   ├── ChunkTransferEngine.java #   NIO FileChannel chunk I/O, SHA-256, Pause/Resume, Auto-Recovery, Swarm 250ms publisher
+    │   │   │   ├── OnTheFlyZipper.java      #   Streaming buffered zip + progress/cancel + safe unzip (chống Zip-Slip)
+    │   │   │   ├── SwarmMetricsTracker.java #   Theo dõi trạng thái từng chunk, tốc độ trượt từng peer & ETA
+    │   │   │   ├── TransferCheckpoint.java  #   DTO BitSet checkpoint cho Pause/Resume
+    │   │   │   └── TransferCheckpointStore.java # Lưu checkpoint local JSON + mirror lên MongoDB transfer_checkpoints
     │   │   ├── media/                       # [BACKEND - Member A] WavAudioRecorder (javax.sound.sampled)
     │   │   ├── storage/                     # [BACKEND - Member A] MongoConnectionManager & Mongo Repositories
     │   │   ├── service/impl/                # [BACKEND - Member A] Triển khai chi tiết các interface trong service/
@@ -135,11 +140,11 @@ ChatApp2p2/
   - [x] Hoàn thiện bộ đọc/ghi `ProtocolFrame` (length-prefixed stream framing, kiểm tra Magic `0x50325032`) → `network/protocol/ProtocolCodec`.
   - [x] Triển khai `TcpControlServer` + `PeerConnectionManager` (Handshake `HELLO`/`HELLO_ACK`, quản lý pool kết nối tới các peer bằng **Java 22 Virtual Threads**) → `network/tcp/`.
   - [x] Triển khai `UdpRadarService`: phát broadcast `DISCOVER_PING` định kỳ, trả lời `DISCOVER_PONG`, tính RTT latency, tự xóa peer khi quá `p2p.peer.timeout.ms` → `network/discovery/`.
-- **Phase 2: Lõi truyền File tốc độ cao, Nén thư mục & Tự phục hồi**
-  - Hoàn thiện `ChunkTransferEngine`: đọc/ghi chunk qua `RandomAccessFile` / NIO `FileChannel`, xác thực `SHA-256` cuối phiên truyền, hỗ trợ luồng đồng thời (`transfer.max.concurrent.streams`).
-  - Nâng cấp `OnTheFlyZipper` thành cơ chế streaming/buffered zip mượt cho thư mục lớn và tùy chọn tự giải nén ở peer nhận.
-  - Triển khai **Pause / Resume & Auto-Recovery**: lưu BitSet các chunk đã nhận vào file checkpoint / MongoDB, gửi `TRANSFER_PAUSE`/`TRANSFER_RESUME`, tự reconnect khi rớt mạng tạm thời theo `transfer.auto.recovery.backoff.ms`.
-  - Cập nhật `SwarmMetricsTracker` bắn `SwarmSnapshotEvent` mỗi 200-300ms cho Frontend vẽ Swarm Visualizer.
+- **Phase 2: Lõi truyền File tốc độ cao, Nén thư mục & Tự phục hồi** ✅ *Hoàn thành*
+  - [x] Hoàn thiện `ChunkTransferEngine`: đọc/ghi chunk qua NIO `FileChannel`, xác thực `SHA-256` cuối phiên truyền, hỗ trợ luồng đồng thời (`transfer.max.concurrent.streams`) → `transfer/ChunkTransferEngine.java`.
+  - [x] Nâng cấp `OnTheFlyZipper` thành cơ chế streaming/buffered zip mượt có progress/cancel và giải nén an toàn chống Zip-Slip ở peer nhận (`transfer.auto.unzip.folders`) → `transfer/OnTheFlyZipper.java`.
+  - [x] Triển khai **Pause / Resume & Auto-Recovery**: lưu BitSet các chunk đã nhận vào file checkpoint JSON + đồng bộ MongoDB `transfer_checkpoints`, gửi `TRANSFER_PAUSE`/`TRANSFER_RESUME`/`TRANSFER_CANCEL`, tự reconnect khi rớt mạng tạm thời theo `transfer.auto.recovery.backoff.ms` → `transfer/TransferCheckpointStore.java`, `network/protocol/TransferPayloads.java`.
+  - [x] Cập nhật `SwarmMetricsTracker` + scheduler bắn `SwarmSnapshotEvent` mỗi 250ms cho Frontend vẽ Swarm Visualizer → `transfer/SwarmMetricsTracker.java`.
 - **Phase 3: Chat, Voice, Ảnh & Nhóm P2P**
   - Hoàn thiện `DefaultChatService` truyền gói `CHAT_TEXT`, `CHAT_IMAGE`, `CHAT_VOICE` qua socket TCP P2P thật.
   - Tinh chỉnh `WavAudioRecorder` (xử lý lỗi thiết bị micro, giới hạn dung lượng/thời lượng).

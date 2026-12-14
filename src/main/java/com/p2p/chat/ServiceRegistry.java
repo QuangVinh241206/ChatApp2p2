@@ -23,6 +23,8 @@ import com.p2p.chat.service.impl.DefaultHistoryService;
 import com.p2p.chat.service.impl.DefaultP2pNodeService;
 import com.p2p.chat.service.impl.DefaultVoiceService;
 import com.p2p.chat.storage.MongoConnectionManager;
+import com.p2p.chat.transfer.ChunkTransferEngine;
+import com.p2p.chat.transfer.TransferCheckpointStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +43,7 @@ public final class ServiceRegistry {
     private final P2pNodeService p2pNodeService;
     private final DiscoveryService discoveryService;
     private final ChatService chatService;
+    private final ChunkTransferEngine chunkTransferEngine;
     private final FileTransferService fileTransferService;
     private final GroupService groupService;
     private final HistoryService historyService;
@@ -72,11 +75,17 @@ public final class ServiceRegistry {
                 peerDirectory
         );
 
+        // ---- Phase 2 transfer engine (Backend) ----
+        TransferCheckpointStore checkpointStore = new TransferCheckpointStore(
+                config.getTempDir(), mongoConnectionManager);
+        this.chunkTransferEngine = new ChunkTransferEngine(
+                config, eventBus, connectionManager, peerDirectory, checkpointStore);
+
         this.p2pNodeService = new DefaultP2pNodeService(
                 config, eventBus, identity, tcpServer, connectionManager, mongoConnectionManager);
         this.discoveryService = new DefaultDiscoveryService(udpRadar, peerDirectory);
         this.chatService = new DefaultChatService(p2pNodeService, eventBus);
-        this.fileTransferService = new DefaultFileTransferService(config, eventBus);
+        this.fileTransferService = new DefaultFileTransferService(chunkTransferEngine);
         this.groupService = new DefaultGroupService(p2pNodeService, eventBus);
         this.historyService = new DefaultHistoryService();
         this.voiceService = new DefaultVoiceService(config);
@@ -136,6 +145,7 @@ public final class ServiceRegistry {
     }
 
     public void shutdownAll() {
+        chunkTransferEngine.close();
         discoveryService.stopRadar();
         try {
             p2pNodeService.stopNode().get(3, TimeUnit.SECONDS);
