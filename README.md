@@ -149,10 +149,10 @@ ChatApp2p2/
   - [x] Hoàn thiện `DefaultChatService` truyền/nhận gói `CHAT_TEXT`, `CHAT_IMAGE`, `CHAT_VOICE` trực tiếp qua socket TCP P2P thật (hỗ trợ cả 1-1 & nhóm, lưu media nhận an toàn, kiểm tra giới hạn dung lượng) → `service/impl/DefaultChatService.java`, `network/protocol/ChatPayloads.java`.
   - [x] Tinh chỉnh `WavAudioRecorder` & `DefaultVoiceService` (xử lý lỗi micro, fallback định dạng PCM, tự dừng khi chạm giới hạn thời lượng `media.voice.max.duration.seconds` và dung lượng `media.voice.max.size.mb`, dọn file rỗng) → `media/WavAudioRecorder.java`.
   - [x] Triển khai `DefaultGroupService`: đồng bộ nhóm (`GROUP_INVITE`, `GROUP_SYNC`, `GROUP_LEAVE`) và cơ chế fan-out gửi tin nhắn + truyền file nhóm qua `DefaultFileTransferService` cho tất cả thành viên online → `service/impl/DefaultGroupService.java`, `network/protocol/GroupPayloads.java`.
-- **Phase 4: MongoDB Persistence & Lịch sử**
-  - Triển khai `ChatRepository`, `GroupRepository`, `TransferHistoryRepository` và `TransferCheckpointRepository` trên `MongoConnectionManager`.
-  - Hoàn thiện `DefaultHistoryService` (tìm kiếm keyword, lọc theo `TransferDirection`/`TransferStatus`, xóa lịch sử, retry transfer lỗi).
-  - Viết Unit/Integration Test cho framing, zipper, checkpoint resume và transfer 2-node localhost.
+- **Phase 4: MongoDB Persistence & Lịch sử** ✅ *Hoàn thành*
+  - [x] Triển khai `MongoChatRepository`, `MongoGroupRepository`, `MongoTransferHistoryRepository` và `MongoTransferCheckpointRepository` trên `MongoConnectionManager` (tự tạo index & fallback an toàn khi MongoDB offline) → `storage/`.
+  - [x] Hoàn thiện `DefaultHistoryService` (tự động ghi nhận các phiên `COMPLETED`/`FAILED`/`CANCELLED` từ `AppEventBus`, tìm kiếm keyword, lọc theo `TransferDirection`/`TransferStatus`, xóa lịch sử, retry transfer lỗi) → `service/impl/DefaultHistoryService.java`.
+  - [x] Hoàn thiện Unit/Integration Test cho framing, zipper, checkpoint resume, chat/nhóm 3-node, MongoDB repositories và transfer 2-node localhost → `src/test/java/com/p2p/chat/`.
 
 ### Thành viên B — Frontend (JavaFX 22 UI/UX, Media & Visualization)
 - **Phase 1: App Shell hiện đại & Local Radar UI**

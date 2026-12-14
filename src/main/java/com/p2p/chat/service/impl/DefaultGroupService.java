@@ -13,6 +13,7 @@ import com.p2p.chat.network.tcp.PeerConnection;
 import com.p2p.chat.network.tcp.PeerConnectionManager;
 import com.p2p.chat.service.GroupService;
 import com.p2p.chat.service.P2pNodeService;
+import com.p2p.chat.storage.GroupRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,6 +45,7 @@ public final class DefaultGroupService implements GroupService {
     private final AppEventBus eventBus;
     private final PeerConnectionManager connectionManager;
     private final PeerDirectory peerDirectory;
+    private final GroupRepository groupRepository;
     private final Map<String, GroupRoom> groups = new ConcurrentHashMap<>();
 
     public DefaultGroupService(
@@ -52,10 +54,21 @@ public final class DefaultGroupService implements GroupService {
             PeerConnectionManager connectionManager,
             PeerDirectory peerDirectory
     ) {
+        this(nodeService, eventBus, connectionManager, peerDirectory, null);
+    }
+
+    public DefaultGroupService(
+            P2pNodeService nodeService,
+            AppEventBus eventBus,
+            PeerConnectionManager connectionManager,
+            PeerDirectory peerDirectory,
+            GroupRepository groupRepository
+    ) {
         this.nodeService = Objects.requireNonNull(nodeService, "nodeService");
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
         this.connectionManager = Objects.requireNonNull(connectionManager, "connectionManager");
         this.peerDirectory = Objects.requireNonNull(peerDirectory, "peerDirectory");
+        this.groupRepository = groupRepository;
 
         registerProtocolHandlers();
     }
@@ -84,6 +97,9 @@ public final class DefaultGroupService implements GroupService {
                     Instant.now()
             );
             groups.put(group.groupId(), group);
+            if (groupRepository != null) {
+                groupRepository.upsert(group);
+            }
             eventBus.publish(new AppEvent.GroupUpdatedEvent(group));
 
             ProtocolFrame inviteFrame = ProtocolFrame.of(PacketType.GROUP_INVITE, toSyncPayload(group));
@@ -123,6 +139,9 @@ public final class DefaultGroupService implements GroupService {
                     existing.createdAt()
             );
             groups.put(groupId, updated);
+            if (groupRepository != null) {
+                groupRepository.upsert(updated);
+            }
             eventBus.publish(new AppEvent.GroupUpdatedEvent(updated));
 
             GroupSync syncPayload = toSyncPayload(updated);
@@ -143,6 +162,9 @@ public final class DefaultGroupService implements GroupService {
     public CompletableFuture<Void> leaveGroup(String groupId) {
         return CompletableFuture.runAsync(() -> {
             GroupRoom removed = groups.remove(groupId);
+            if (groupRepository != null) {
+                groupRepository.deleteById(groupId);
+            }
             if (removed == null) {
                 return;
             }
@@ -159,7 +181,14 @@ public final class DefaultGroupService implements GroupService {
 
     @Override
     public CompletableFuture<List<GroupRoom>> getMyGroups() {
-        return CompletableFuture.supplyAsync(() -> List.copyOf(groups.values()), VIRTUAL);
+        return CompletableFuture.supplyAsync(() -> {
+            if (groupRepository != null) {
+                for (GroupRoom persisted : groupRepository.findAll()) {
+                    groups.putIfAbsent(persisted.groupId(), persisted);
+                }
+            }
+            return List.copyOf(groups.values());
+        }, VIRTUAL);
     }
 
     // ------------------------------------------------------------------ backend helpers for Chat & File fan-out
@@ -207,6 +236,9 @@ public final class DefaultGroupService implements GroupService {
                 sync.createdAt() != null ? sync.createdAt() : Instant.now()
         );
         groups.put(room.groupId(), room);
+        if (groupRepository != null) {
+            groupRepository.upsert(room);
+        }
         eventBus.publish(new AppEvent.GroupUpdatedEvent(room));
         log.info("Synced P2P group '{}' ({}) from {} ({} members)",
                 room.name(), room.groupId(), from.peerId(), room.memberPeerIds().size());
@@ -231,6 +263,9 @@ public final class DefaultGroupService implements GroupService {
             );
         });
         if (updated != null) {
+            if (groupRepository != null) {
+                groupRepository.upsert(updated);
+            }
             eventBus.publish(new AppEvent.GroupUpdatedEvent(updated));
             log.info("Peer {} left group '{}' ({})", leavingId, updated.name(), updated.groupId());
         }

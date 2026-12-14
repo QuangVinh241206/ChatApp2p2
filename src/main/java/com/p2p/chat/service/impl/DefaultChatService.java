@@ -16,6 +16,7 @@ import com.p2p.chat.network.tcp.PeerConnection;
 import com.p2p.chat.network.tcp.PeerConnectionManager;
 import com.p2p.chat.service.ChatService;
 import com.p2p.chat.service.P2pNodeService;
+import com.p2p.chat.storage.ChatRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -69,6 +70,7 @@ public final class DefaultChatService implements ChatService {
     private final PeerConnectionManager connectionManager;
     private final PeerDirectory peerDirectory;
     private final DefaultGroupService groupService;
+    private final ChatRepository chatRepository;
 
     private final Map<String, List<ChatMessage>> localMessageCache = new ConcurrentHashMap<>();
     private final Set<String> seenMessageIds = ConcurrentHashMap.newKeySet();
@@ -81,7 +83,19 @@ public final class DefaultChatService implements ChatService {
             PeerDirectory peerDirectory,
             DefaultGroupService groupService
     ) {
-        this(Options.fromConfig(config), nodeService, eventBus, connectionManager, peerDirectory, groupService);
+        this(Options.fromConfig(config), nodeService, eventBus, connectionManager, peerDirectory, groupService, null);
+    }
+
+    public DefaultChatService(
+            AppConfig config,
+            P2pNodeService nodeService,
+            AppEventBus eventBus,
+            PeerConnectionManager connectionManager,
+            PeerDirectory peerDirectory,
+            DefaultGroupService groupService,
+            ChatRepository chatRepository
+    ) {
+        this(Options.fromConfig(config), nodeService, eventBus, connectionManager, peerDirectory, groupService, chatRepository);
     }
 
     public DefaultChatService(
@@ -92,12 +106,25 @@ public final class DefaultChatService implements ChatService {
             PeerDirectory peerDirectory,
             DefaultGroupService groupService
     ) {
+        this(options, nodeService, eventBus, connectionManager, peerDirectory, groupService, null);
+    }
+
+    public DefaultChatService(
+            Options options,
+            P2pNodeService nodeService,
+            AppEventBus eventBus,
+            PeerConnectionManager connectionManager,
+            PeerDirectory peerDirectory,
+            DefaultGroupService groupService,
+            ChatRepository chatRepository
+    ) {
         this.options = Objects.requireNonNull(options, "options");
         this.nodeService = Objects.requireNonNull(nodeService, "nodeService");
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
         this.connectionManager = Objects.requireNonNull(connectionManager, "connectionManager");
         this.peerDirectory = Objects.requireNonNull(peerDirectory, "peerDirectory");
         this.groupService = Objects.requireNonNull(groupService, "groupService");
+        this.chatRepository = chatRepository;
 
         registerProtocolHandlers();
     }
@@ -168,8 +195,14 @@ public final class DefaultChatService implements ChatService {
     @Override
     public CompletableFuture<List<ChatMessage>> getConversationHistory(String conversationId, int limit) {
         return CompletableFuture.supplyAsync(() -> {
-            List<ChatMessage> cached = localMessageCache.getOrDefault(conversationId, List.of());
             int safeLimit = Math.max(1, limit);
+            if (chatRepository != null) {
+                List<ChatMessage> persisted = chatRepository.findByConversation(conversationId, safeLimit);
+                if (!persisted.isEmpty()) {
+                    return persisted;
+                }
+            }
+            List<ChatMessage> cached = localMessageCache.getOrDefault(conversationId, List.of());
             int from = Math.max(0, cached.size() - safeLimit);
             return List.copyOf(cached.subList(from, cached.size()));
         }, VIRTUAL);
@@ -374,6 +407,9 @@ public final class DefaultChatService implements ChatService {
             return;
         }
         localMessageCache.computeIfAbsent(msg.conversationId(), ignored -> new CopyOnWriteArrayList<>()).add(msg);
+        if (chatRepository != null) {
+            chatRepository.save(msg);
+        }
         eventBus.publish(new AppEvent.MessageReceivedEvent(msg));
     }
 

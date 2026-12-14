@@ -22,7 +22,15 @@ import com.p2p.chat.service.impl.DefaultGroupService;
 import com.p2p.chat.service.impl.DefaultHistoryService;
 import com.p2p.chat.service.impl.DefaultP2pNodeService;
 import com.p2p.chat.service.impl.DefaultVoiceService;
+import com.p2p.chat.storage.ChatRepository;
+import com.p2p.chat.storage.GroupRepository;
+import com.p2p.chat.storage.MongoChatRepository;
 import com.p2p.chat.storage.MongoConnectionManager;
+import com.p2p.chat.storage.MongoGroupRepository;
+import com.p2p.chat.storage.MongoTransferCheckpointRepository;
+import com.p2p.chat.storage.MongoTransferHistoryRepository;
+import com.p2p.chat.storage.TransferCheckpointRepository;
+import com.p2p.chat.storage.TransferHistoryRepository;
 import com.p2p.chat.transfer.ChunkTransferEngine;
 import com.p2p.chat.transfer.TransferCheckpointStore;
 import org.slf4j.Logger;
@@ -75,9 +83,15 @@ public final class ServiceRegistry {
                 peerDirectory
         );
 
+        // ---- Phase 4 MongoDB repositories (Backend) ----
+        ChatRepository chatRepository = new MongoChatRepository(mongoConnectionManager);
+        GroupRepository groupRepository = new MongoGroupRepository(mongoConnectionManager);
+        TransferHistoryRepository historyRepository = new MongoTransferHistoryRepository(mongoConnectionManager);
+        TransferCheckpointRepository checkpointRepository = new MongoTransferCheckpointRepository(mongoConnectionManager);
+
         // ---- Phase 2 transfer engine (Backend) ----
         TransferCheckpointStore checkpointStore = new TransferCheckpointStore(
-                config.getTempDir(), mongoConnectionManager);
+                config.getTempDir(), checkpointRepository);
         this.chunkTransferEngine = new ChunkTransferEngine(
                 config, eventBus, connectionManager, peerDirectory, checkpointStore);
 
@@ -87,12 +101,12 @@ public final class ServiceRegistry {
 
         // ---- Phase 3 group, chat & voice services (Backend) ----
         DefaultGroupService defaultGroupService = new DefaultGroupService(
-                p2pNodeService, eventBus, connectionManager, peerDirectory);
+                p2pNodeService, eventBus, connectionManager, peerDirectory, groupRepository);
         this.groupService = defaultGroupService;
         this.chatService = new DefaultChatService(
-                config, p2pNodeService, eventBus, connectionManager, peerDirectory, defaultGroupService);
+                config, p2pNodeService, eventBus, connectionManager, peerDirectory, defaultGroupService, chatRepository);
         this.fileTransferService = new DefaultFileTransferService(chunkTransferEngine, defaultGroupService);
-        this.historyService = new DefaultHistoryService();
+        this.historyService = new DefaultHistoryService(historyRepository, eventBus, fileTransferService);
         this.voiceService = new DefaultVoiceService(config);
     }
 

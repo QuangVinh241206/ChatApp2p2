@@ -20,26 +20,32 @@ public final class MongoConnectionManager implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(MongoConnectionManager.class);
 
-    private final AppConfig config;
+    private final String mongoUri;
+    private final String databaseName;
     private MongoClient client;
     private MongoDatabase database;
     private volatile boolean connected;
 
     public MongoConnectionManager(AppConfig config) {
-        this.config = config;
+        this(config.getMongoUri(), config.getMongoDatabase());
+    }
+
+    public MongoConnectionManager(String mongoUri, String databaseName) {
+        this.mongoUri = mongoUri;
+        this.databaseName = databaseName;
     }
 
     public boolean connect() {
         try {
             MongoClientSettings settings = MongoClientSettings.builder()
-                    .applyConnectionString(new ConnectionString(config.getMongoUri()))
+                    .applyConnectionString(new ConnectionString(mongoUri))
                     .applyToClusterSettings(b -> b.serverSelectionTimeout(2, TimeUnit.SECONDS))
                     .build();
             client = MongoClients.create(settings);
-            database = client.getDatabase(config.getMongoDatabase());
+            database = client.getDatabase(databaseName);
             database.runCommand(new Document("ping", 1));
             connected = true;
-            log.info("Connected to MongoDB database '{}'", config.getMongoDatabase());
+            log.info("Connected to MongoDB database '{}'", databaseName);
         } catch (Exception e) {
             connected = false;
             log.warn("MongoDB unavailable ({}). Running in degraded/in-memory mode until configured.", e.getMessage());
