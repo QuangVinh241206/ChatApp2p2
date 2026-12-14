@@ -92,7 +92,13 @@ ChatApp2p2/
     │   │   ├── event/                       # [Shared Contract] AppEvent (sealed interface) & AppEventBus
     │   │   ├── service/                     # [Shared Contract] Service Interfaces (P2pNodeService, DiscoveryService, ChatService, FileTransferService...)
     │   │   │
-    │   │   ├── network/                     # [BACKEND - Member A] TCP Control Server, UDP Local Radar, ProtocolFrame, Socket Pool
+    │   │   ├── network/                     # [BACKEND - Member A]
+    │   │   │   ├── LocalIdentity.java       #   Định danh node local (peerId, tên, IP, port thực đã bind)
+    │   │   │   ├── PeerDirectory.java       #   Gộp trạng thái peer: Radar + TCP session -> PeerDiscovered/PeerLost event
+    │   │   │   ├── NetworkUtils.java        #   Chọn IP LAN tốt nhất, liệt kê địa chỉ broadcast
+    │   │   │   ├── protocol/                #   PacketType, ProtocolFrame, ProtocolCodec, JsonCodec, *Payload
+    │   │   │   ├── tcp/                     #   TcpControlServer, PeerConnection, PeerConnectionManager, FrameHandler
+    │   │   │   └── discovery/               #   UdpRadarService (Local Radar UDP PING/PONG)
     │   │   ├── transfer/                    # [BACKEND - Member A] ChunkTransferEngine, OnTheFlyZipper, AutoRecovery, SwarmMetricsTracker
     │   │   ├── media/                       # [BACKEND - Member A] WavAudioRecorder (javax.sound.sampled)
     │   │   ├── storage/                     # [BACKEND - Member A] MongoConnectionManager & Mongo Repositories
@@ -125,10 +131,10 @@ ChatApp2p2/
 Để hai thành viên làm song song hiệu quả mà không phải chờ đợi nhau, lộ trình chia làm **4 giai đoạn (Mỗi giai đoạn có Integration Checkpoint)**.
 
 ### Thành viên A — Backend (Core P2P Network, File Engine & MongoDB)
-- **Phase 1: Giao thức P2P & Local Radar**
-  - Hoàn thiện bộ đọc/ghi `ProtocolFrame` (length-prefixed stream framing, kiểm tra Magic `0x50325032`).
-  - Triển khai `TcpControlServer` + `PeerConnectionManager` (Handshake `HELLO`/`HELLO_ACK`, quản lý pool kết nối tới các peer bằng **Java 22 Virtual Threads**).
-  - Triển khai `UdpRadarService`: phát broadcast `DISCOVER_PING` định kỳ, trả lời `DISCOVER_PONG`, tính RTT latency, tự xóa peer khi quá `p2p.peer.timeout.ms`.
+- **Phase 1: Giao thức P2P & Local Radar** ✅ *Hoàn thành*
+  - [x] Hoàn thiện bộ đọc/ghi `ProtocolFrame` (length-prefixed stream framing, kiểm tra Magic `0x50325032`) → `network/protocol/ProtocolCodec`.
+  - [x] Triển khai `TcpControlServer` + `PeerConnectionManager` (Handshake `HELLO`/`HELLO_ACK`, quản lý pool kết nối tới các peer bằng **Java 22 Virtual Threads**) → `network/tcp/`.
+  - [x] Triển khai `UdpRadarService`: phát broadcast `DISCOVER_PING` định kỳ, trả lời `DISCOVER_PONG`, tính RTT latency, tự xóa peer khi quá `p2p.peer.timeout.ms` → `network/discovery/`.
 - **Phase 2: Lõi truyền File tốc độ cao, Nén thư mục & Tự phục hồi**
   - Hoàn thiện `ChunkTransferEngine`: đọc/ghi chunk qua `RandomAccessFile` / NIO `FileChannel`, xác thực `SHA-256` cuối phiên truyền, hỗ trợ luồng đồng thời (`transfer.max.concurrent.streams`).
   - Nâng cấp `OnTheFlyZipper` thành cơ chế streaming/buffered zip mượt cho thư mục lớn và tùy chọn tự giải nén ở peer nhận.
@@ -182,6 +188,31 @@ Mọi dữ liệu gửi qua TCP Socket đều đóng gói theo khung nhị phân
 
 - `Header JSON` chứa metadata nhẹ (`transferId`, `messageId`, `senderId`, `chunkIndex`, `totalChunks`, `sha256`, `fileName`, `isDirectoryZip`...).
 - `Binary Payload` chứa byte thô của chunk file, dữ liệu ảnh, hoặc frame audio WAV (tránh tốn overhead Base64).
+- Byte `Type` là **mã cố định** `PacketType.code()` (VD `HELLO=0x10`, `CHAT_TEXT=0x20`, `FILE_CHUNK=0x33`), **không** phải `ordinal()`. Không bao giờ đổi/tái sử dụng mã cũ; thêm loại gói mới thì dùng mã mới.
+- Giới hạn an toàn: header ≤ 64 KB, payload ≤ 32 MB (gói vượt giới hạn bị coi là lỗi giao thức và đóng kết nối). Header JSON bỏ qua field lạ để tương thích ngược.
+
+### 5.1b. Vòng đời phiên TCP & Local Radar (Phase 1)
+```text
+ Peer A (initiator)                         Peer B (acceptor, cổng control 9001)
+   |---- HELLO {peerId,name,ports,v=1} ------>|  kiểm tra: không phải chính mình, cùng protocol version
+   |<--- HELLO_ACK {peerId,name,ports,v=1} ---|  (hoặc HELLO_REJECT {reason} rồi đóng)
+   |============ phiên được đăng ký =========|
+   |<----------- HEARTBEAT (mỗi 5s) -------->|  im lặng > 3 x heartbeat => coi như peer chết, đóng phiên
+   |------------ BYE ----------------------->|  đóng chủ động
+```
+- **Mỗi cặp peer chỉ giữ 1 phiên TCP.** Nếu 2 bên quay số cùng lúc, cả hai giữ phiên do peer có `peerId` nhỏ hơn khởi tạo.
+- **Local Radar (UDP `9876`)**: socket lắng nghe dùng `SO_REUSEADDR` (nhiều instance cùng máy vẫn chạy được) và một socket probe cổng ngẫu nhiên để nhận `DISCOVER_PONG` riêng. RTT đo bằng `echoNanos` trong PONG.
+- Muốn chạy logic Phase 2/3: đăng ký handler qua `PeerConnectionManager.registerHandler(PacketType.X, (from, frame) -> ...)` và gửi bằng `send(peerId, frame)` / `broadcast(frame)` / `getOrConnect(peer)`.
+
+### 5.1c. Hợp đồng sự kiện peer cho Frontend (đã có từ Phase 1)
+| Sự kiện / API | Khi nào xảy ra | Frontend nên làm gì |
+|---|---|---|
+| `PeerDiscoveredEvent(peer)` | Peer mới xuất hiện (Radar hoặc kết nối TCP), thông tin thay đổi, hoặc làm mới RTT tối đa mỗi 10s | **Upsert** theo `peerId` (cập nhật tại chỗ, đừng xóa rồi thêm để không mất selection) |
+| `PeerLostEvent(peerId)` | Peer hết hạn trên Radar **và** không còn phiên TCP | Xóa peer khỏi danh sách |
+| `PeerInfo.rttLatencyMs()` | `-1` = chưa đo được | Hiển thị "—" thay vì số âm |
+| `DiscoveryService.scanNow()` | Bắn 3 PING liên tiếp, trả danh sách sau ~1s | Hiện spinner trong lúc chờ |
+| `P2pNodeService.connectManually(host, port)` | Kết nối tay qua IP:Port (khác subnet / mạng chặn broadcast) | Future lỗi => hiện thông báo (`ConnectException`, bị từ chối...) |
+| `NodeStatusEvent` | Node khởi động xong / lỗi bind cổng / dừng | Cập nhật badge P2P & MongoDB |
 
 ### 5.2. Quy tắc đa luồng (Threading Rules)
 - **Backend:** Dùng **Java 22 Virtual Threads** (`Executors.newVirtualThreadPerTaskExecutor()` hoặc `Thread.ofVirtual()`) cho các kết nối TCP, UDP listener và luồng đọc/ghi chunk.
@@ -285,4 +316,7 @@ $env:P2P_DOWNLOAD_DIR="./received_bob"
 mvn javafx:run
 ```
 
-*(Lưu ý: Với UDP Local Radar trên cùng 1 máy, cần bật `SO_REUSEADDR` hoặc dùng kết nối tay `IP:Port` khi test loopback 1 máy; khi test trên 2 máy thật trong cùng mạng Wi-Fi/LAN, cả 2 máy có thể dùng bộ port mặc định giống nhau.)*
+*(Lưu ý: Local Radar hỗ trợ nhiều instance trên cùng 1 máy nhờ `SO_REUSEADDR` + socket probe riêng, nên chỉ cần đổi cổng TCP. Nếu 2 instance không thấy nhau, dùng kết nối tay `127.0.0.1:9101`. Khi test trên 2 máy thật trong cùng mạng Wi-Fi/LAN, cả 2 máy có thể dùng bộ port mặc định giống nhau.)*
+
+> [!IMPORTANT]
+> Lần đầu chạy, **Windows Firewall** sẽ hỏi quyền cho `java.exe`: hãy cho phép trên mạng **Private**. Nếu lỡ chặn, mở cổng TCP `9001` và UDP `9876` (hoặc cổng bạn cấu hình), nếu không Radar và kết nối từ máy khác sẽ không hoạt động. Mạng Wi-Fi công cộng/ký túc xá thường chặn broadcast (client isolation) — khi đó dùng kết nối tay IP:Port.

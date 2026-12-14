@@ -1,37 +1,47 @@
 package com.p2p.chat.service.impl;
 
-import com.p2p.chat.event.AppEventBus;
 import com.p2p.chat.model.PeerInfo;
-import com.p2p.chat.network.UdpRadarService;
+import com.p2p.chat.network.PeerDirectory;
+import com.p2p.chat.network.discovery.UdpRadarService;
 import com.p2p.chat.service.DiscoveryService;
-import com.p2p.chat.service.P2pNodeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.UncheckedIOException;
+import java.net.SocketException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
- * Starter implementation of {@link DiscoveryService} backed by {@link UdpRadarService}.
+ * Local Radar service backed by {@link UdpRadarService}; the peer list comes from {@link PeerDirectory}
+ * (radar-discovered peers + peers with an open TCP session).
  */
 public final class DefaultDiscoveryService implements DiscoveryService {
 
-    private final UdpRadarService radarService;
-    private final P2pNodeService nodeService;
-    @SuppressWarnings("unused")
-    private final AppEventBus eventBus;
+    private static final Logger log = LoggerFactory.getLogger(DefaultDiscoveryService.class);
+    private static final Executor VIRTUAL = task -> Thread.ofVirtual().name("radar-scan").start(task);
 
-    public DefaultDiscoveryService(
-            UdpRadarService radarService,
-            P2pNodeService nodeService,
-            AppEventBus eventBus
-    ) {
+    private static final int SCAN_BURST_COUNT = 3;
+    private static final long SCAN_BURST_GAP_MS = 150;
+    private static final long SCAN_COLLECT_MS = 600;
+
+    private final UdpRadarService radarService;
+    private final PeerDirectory peerDirectory;
+
+    public DefaultDiscoveryService(UdpRadarService radarService, PeerDirectory peerDirectory) {
         this.radarService = radarService;
-        this.nodeService = nodeService;
-        this.eventBus = eventBus;
+        this.peerDirectory = peerDirectory;
     }
 
     @Override
     public void startRadar() {
-        radarService.start(nodeService.getLocalPeer());
+        try {
+            radarService.start();
+        } catch (SocketException e) {
+            log.error("Cannot start Local Radar: {}", e.getMessage());
+            throw new UncheckedIOException("Cannot start Local Radar: " + e.getMessage(), e);
+        }
     }
 
     @Override
@@ -39,16 +49,28 @@ public final class DefaultDiscoveryService implements DiscoveryService {
         radarService.stop();
     }
 
+    /**
+     * Sends a short burst of PINGs and returns the peer list after ~1 second.
+     * Peers found during the scan are also pushed live as {@code PeerDiscoveredEvent}.
+     */
     @Override
     public CompletableFuture<List<PeerInfo>> scanNow() {
         return CompletableFuture.supplyAsync(() -> {
-            // TODO [Backend]: Send immediate UDP DISCOVER_PING burst and collect responses
-            return radarService.getPeers();
-        });
+            try {
+                for (int i = 0; i < SCAN_BURST_COUNT; i++) {
+                    radarService.probeNow();
+                    Thread.sleep(SCAN_BURST_GAP_MS);
+                }
+                Thread.sleep(SCAN_COLLECT_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return peerDirectory.list();
+        }, VIRTUAL);
     }
 
     @Override
     public List<PeerInfo> getDiscoveredPeers() {
-        return radarService.getPeers();
+        return peerDirectory.list();
     }
 }
