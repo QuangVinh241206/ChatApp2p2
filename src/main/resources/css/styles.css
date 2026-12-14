@@ -1,75 +1,571 @@
-/* ChatApp2p2 Modern Base Theme Overrides (Layered on AtlantaFX PrimerDark) */
+/* ChatApp2p2 Design System (Layered on AtlantaFX PrimerDark / PrimerLight) */
 
 .app-shell {
-    -fx-font-family: "Segoe UI", "Inter", sans-serif;
+    -fx-font-family: "Inter", "Segoe UI", "Roboto", sans-serif;
+    -fx-font-size: 13px;
 }
 
+/* ======================== DARK THEME TOKENS ======================== */
+.app-shell.theme-dark {
+    -app-bg: #0F172A;
+    -app-surface: #111827;
+    -app-muted: #1E293B;
+    -app-hover: #263349;
+    -app-border: #334155;
+    -app-fg: #F8FAFC;
+    -app-fg-muted: #94A3B8;
+    -app-primary: #2563EB;
+    -app-primary-hover: #1D4ED8;
+    -app-accent: #D97706;
+    -app-success: #22C55E;
+    -app-success-bg: rgba(34, 197, 94, 0.14);
+    -app-warn: #F59E0B;
+    -app-warn-bg: rgba(245, 158, 11, 0.14);
+    -app-danger: #EF4444;
+    -app-danger-bg: rgba(239, 68, 68, 0.14);
+    -app-info-bg: rgba(37, 99, 235, 0.16);
+}
+
+/* ======================== LIGHT THEME TOKENS ======================= */
+.app-shell.theme-light {
+    -app-bg: #F8FAFC;
+    -app-surface: #FFFFFF;
+    -app-muted: #F1F5F9;
+    -app-hover: #E2E8F0;
+    -app-border: #CBD5E1;
+    -app-fg: #0F172A;
+    -app-fg-muted: #475569;
+    -app-primary: #2563EB;
+    -app-primary-hover: #1D4ED8;
+    -app-accent: #D97706;
+    -app-success: #15803D;
+    -app-success-bg: rgba(21, 128, 61, 0.12);
+    -app-warn: #B45309;
+    -app-warn-bg: rgba(180, 83, 9, 0.12);
+    -app-danger: #DC2626;
+    -app-danger-bg: rgba(220, 38, 38, 0.12);
+    -app-info-bg: rgba(37, 99, 235, 0.10);
+}
+
+/* ======================== NAVIGATION RAIL ========================== */
+.nav-rail {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 14 8 14 8;
+}
+
+.nav-brand-badge {
+    -fx-background-color: -app-primary;
+    -fx-background-radius: 10;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-max-width: 40;
+    -fx-max-height: 40;
+    -fx-alignment: center;
+}
+
+.nav-brand-badge .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+}
+
+.rail-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-border-color: transparent;
+    -fx-border-radius: 10;
+    -fx-border-width: 1.5;
+    -fx-min-width: 44;
+    -fx-min-height: 44;
+    -fx-max-width: 44;
+    -fx-max-height: 44;
+    -fx-cursor: hand;
+    -fx-padding: 0;
+}
+
+.rail-button .ikonli-font-icon {
+    -fx-icon-color: -app-fg-muted;
+}
+
+.rail-button:hover {
+    -fx-background-color: -app-muted;
+}
+
+.rail-button:hover .ikonli-font-icon {
+    -fx-icon-color: -app-fg;
+}
+
+.rail-button.active {
+    -fx-background-color: -app-info-bg;
+    -fx-border-color: -app-primary;
+}
+
+.rail-button.active .ikonli-font-icon {
+    -fx-icon-color: -app-primary;
+}
+
+.rail-button:focused {
+    -fx-border-color: -app-primary;
+}
+
+/* ======================== SIDEBAR (PEERS & GROUPS) ================= */
 .sidebar {
-    -fx-background-color: #161b22;
-    -fx-border-color: #30363d;
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
     -fx-border-width: 0 1 0 0;
 }
 
-.inspector-panel {
-    -fx-background-color: #161b22;
-    -fx-border-color: #30363d;
-    -fx-border-width: 0 0 0 1;
+.local-node-card {
+    -fx-background-color: -app-muted;
+    -fx-background-radius: 10;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 12;
 }
 
-.workspace {
-    -fx-background-color: #0d1117;
+.avatar-circle {
+    -fx-background-color: -app-primary;
+    -fx-background-radius: 999;
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-max-width: 34;
+    -fx-max-height: 34;
+    -fx-alignment: center;
 }
 
-.workspace.drag-over {
-    -fx-border-color: #58a6ff;
-    -fx-border-width: 2;
-    -fx-border-style: dashed;
-    -fx-background-color: rgba(88, 166, 255, 0.08);
-}
-
-.brand-title {
-    -fx-font-size: 20px;
+.avatar-circle-label {
+    -fx-text-fill: #FFFFFF;
     -fx-font-weight: bold;
-    -fx-text-fill: #f0f6fc;
-}
-
-.section-header, .panel-title {
     -fx-font-size: 13px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #c9d1d9;
 }
 
-.chat-title {
-    -fx-font-size: 16px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #f0f6fc;
+.avatar-circle-group {
+    -fx-background-color: -app-accent;
 }
 
-.muted-text {
-    -fx-font-size: 12px;
-    -fx-text-fill: #8b949e;
+.search-field {
+    -fx-background-color: -app-bg;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-text-fill: -app-fg;
+    -fx-prompt-text-fill: -app-fg-muted;
+    -fx-padding: 6 10 6 10;
+}
+
+.search-field:focused {
+    -fx-border-color: -app-primary;
+}
+
+.sidebar-list {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.sidebar-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 4 2 4 2;
+}
+
+.sidebar-list .list-cell:selected .peer-row-card {
+    -fx-background-color: -app-info-bg;
+    -fx-border-color: -app-primary;
+}
+
+.peer-row-card {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 8 10 8 10;
+    -fx-cursor: hand;
+}
+
+.peer-row-card:hover {
+    -fx-background-color: -app-muted;
+}
+
+/* ======================== HEADER & STATUS PILLS ==================== */
+.workspace-header {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 18 12 18;
 }
 
 .status-pill {
     -fx-font-size: 11px;
-    -fx-padding: 3 8 3 8;
-    -fx-background-color: #21262d;
+    -fx-font-weight: 600;
+    -fx-padding: 4 10 4 10;
+    -fx-background-color: -app-muted;
+    -fx-background-radius: 999;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 999;
+    -fx-text-fill: -app-fg-muted;
+}
+
+.status-pill.online {
+    -fx-background-color: -app-success-bg;
+    -fx-border-color: transparent;
+    -fx-text-fill: -app-success;
+}
+
+.status-pill.offline {
+    -fx-background-color: -app-danger-bg;
+    -fx-border-color: transparent;
+    -fx-text-fill: -app-danger;
+}
+
+.status-pill.warn {
+    -fx-background-color: -app-warn-bg;
+    -fx-border-color: transparent;
+    -fx-text-fill: -app-warn;
+}
+
+.status-pill.info {
+    -fx-background-color: -app-info-bg;
+    -fx-border-color: transparent;
+    -fx-text-fill: -app-primary;
+}
+
+.count-badge {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 7 2 7;
+    -fx-background-color: -app-muted;
+    -fx-background-radius: 999;
+    -fx-text-fill: -app-fg-muted;
+}
+
+/* ======================== WORKSPACE & INSPECTOR ==================== */
+.workspace {
+    -fx-background-color: -app-bg;
+}
+
+.workspace.drag-over {
+    -fx-border-color: -app-primary;
+    -fx-border-width: 2;
+    -fx-border-style: dashed;
+    -fx-background-color: -app-info-bg;
+}
+
+.inspector-panel {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-width: 0 0 0 1;
+}
+
+.card-panel {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 14;
+}
+
+/* ======================== TYPOGRAPHY =============================== */
+.brand-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-fg;
+}
+
+.section-header, .panel-title {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-fg-muted;
+}
+
+.chat-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-fg;
+}
+
+.primary-text {
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -app-fg;
+}
+
+.muted-text {
+    -fx-font-size: 12px;
+    -fx-text-fill: -app-fg-muted;
+}
+
+/* ======================== BUTTONS ================================== */
+.primary-button, .accent-button {
+    -fx-background-color: -app-primary;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: 600;
+    -fx-background-radius: 8;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+
+.primary-button:hover, .accent-button:hover {
+    -fx-background-color: -app-primary-hover;
+}
+
+.primary-button .ikonli-font-icon, .accent-button .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+}
+
+.secondary-button {
+    -fx-background-color: -app-muted;
+    -fx-text-fill: -app-fg;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+
+.secondary-button:hover {
+    -fx-background-color: -app-hover;
+}
+
+.secondary-button .ikonli-font-icon {
+    -fx-icon-color: -app-fg;
+}
+
+.icon-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-cursor: hand;
+}
+
+.icon-button:hover {
+    -fx-background-color: -app-muted;
+}
+
+.icon-button .ikonli-font-icon {
+    -fx-icon-color: -app-fg-muted;
+}
+
+.button:focused {
+    -fx-border-color: -app-primary;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 8;
+}
+
+/* ======================== LOCAL RADAR ============================== */
+.radar-canvas-card {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 12;
     -fx-background-radius: 12;
-    -fx-text-fill: #7ee787;
+    -fx-border-width: 1;
+    -fx-padding: 16;
+}
+
+.radar-peer-card {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 12;
+}
+
+.radar-peer-card:hover {
+    -fx-border-color: -app-primary;
+}
+
+.latency-pill {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 8 2 8;
+    -fx-background-radius: 999;
+}
+
+.latency-good {
+    -fx-background-color: -app-success-bg;
+    -fx-text-fill: -app-success;
+}
+
+.latency-medium {
+    -fx-background-color: -app-warn-bg;
+    -fx-text-fill: -app-warn;
+}
+
+.latency-high {
+    -fx-background-color: -app-danger-bg;
+    -fx-text-fill: -app-danger;
+}
+
+/* ======================== CHAT COMPOSER & PREVIEWS ================= */
+.composer-bar {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 8 10 8 10;
 }
 
 .preview-host {
-    -fx-background-color: #0d1117;
-    -fx-border-color: #30363d;
+    -fx-background-color: -app-bg;
+    -fx-border-color: -app-border;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
     -fx-padding: 8;
 }
 
 .swarm-visualizer {
-    -fx-background-color: #0d1117;
-    -fx-border-color: #30363d;
+    -fx-background-color: -app-bg;
+    -fx-border-color: -app-border;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
-    -fx-padding: 8;
+    -fx-padding: 10;
+}
+
+/* ======================== TRANSFER CARDS & DROPZONE ================ */
+.transfer-card {
+    -fx-background-color: -app-bg;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 12;
+}
+
+.sidebar-list .list-cell:selected .transfer-card {
+    -fx-border-color: -app-primary;
+    -fx-background-color: -app-info-bg;
+}
+
+.transfer-progress {
+    -fx-pref-height: 7;
+}
+
+.transfer-progress > .bar {
+    -fx-background-color: -app-primary;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+.transfer-progress > .track {
+    -fx-background-color: -app-muted;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+.dropzone-overlay {
+    -fx-background-color: -app-info-bg;
+    -fx-border-color: -app-primary;
+    -fx-border-width: 2;
+    -fx-border-style: dashed;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+}
+
+.dropzone-card {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-primary;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 22 28 22 28;
+}
+
+.dropzone-card .ikonli-font-icon {
+    -fx-icon-color: -app-primary;
+}
+
+/* ======================== CHAT BUBBLES & VOICE BAR ================= */
+.chat-bubble {
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 9 13 9 13;
+}
+
+.chat-bubble-peer {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-width: 1;
+}
+
+.chat-bubble-self {
+    -fx-background-color: -app-primary;
+    -fx-border-color: transparent;
+}
+
+.bubble-sender {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-primary;
+}
+
+.bubble-text {
+    -fx-font-size: 13px;
+    -fx-text-fill: -app-fg;
+}
+
+.bubble-text-self {
+    -fx-font-size: 13px;
+    -fx-text-fill: #FFFFFF;
+}
+
+.bubble-time-self {
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(255, 255, 255, 0.78);
+}
+
+.system-pill {
+    -fx-font-size: 11px;
+    -fx-padding: 4 12 4 12;
+    -fx-background-color: -app-muted;
+    -fx-background-radius: 999;
+    -fx-text-fill: -app-fg-muted;
+}
+
+.voice-bubble-card, .file-bubble-card {
+    -fx-padding: 4 2 2 2;
+}
+
+.voice-recording-bar {
+    -fx-background-color: -app-danger-bg;
+    -fx-border-color: -app-danger;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 8 12 8 12;
+}
+
+.recording-dot {
+    -fx-fill: -app-danger;
+}
+
+.unread-badge {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 6 2 6;
+    -fx-background-color: -app-primary;
+    -fx-background-radius: 999;
+    -fx-text-fill: #FFFFFF;
+}
+
+.voice-wave-bar {
+    -fx-fill: -app-danger;
+    -fx-arc-width: 2;
+    -fx-arc-height: 2;
+}
+
+/* ======================== DENSE ENTERPRISE TABLE =================== */
+.dense-table {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+
+.dense-table .table-row-cell {
+    -fx-cell-size: 34px;
 }
