@@ -4,8 +4,11 @@ import com.p2p.chat.config.AppConfig;
 import com.p2p.chat.event.AppEvent;
 import com.p2p.chat.event.AppEventBus;
 import com.p2p.chat.model.ChatMessage;
+import com.p2p.chat.model.FileTransferTask;
 import com.p2p.chat.model.MessageType;
 import com.p2p.chat.model.PeerInfo;
+import com.p2p.chat.model.TransferDirection;
+import com.p2p.chat.model.TransferStatus;
 import com.p2p.chat.network.PeerDirectory;
 import com.p2p.chat.network.protocol.ChatPayloads.MediaMessage;
 import com.p2p.chat.network.protocol.ChatPayloads.TextMessage;
@@ -127,6 +130,38 @@ public final class DefaultChatService implements ChatService {
         this.chatRepository = chatRepository;
 
         registerProtocolHandlers();
+        eventBus.subscribe(AppEvent.TransferUpdatedEvent.class, this::onTransferCompletedForChat);
+    }
+
+    private void onTransferCompletedForChat(AppEvent.TransferUpdatedEvent event) {
+        FileTransferTask task = event.task();
+        if (task == null || task.status() != TransferStatus.COMPLETED) {
+            return;
+        }
+        PeerInfo me = nodeService.getLocalPeer();
+        boolean isSend = task.direction() == TransferDirection.SEND;
+        String senderId = isSend ? me.peerId() : task.targetId();
+        String senderName = isSend
+                ? me.displayName()
+                : (task.targetDisplayName() != null ? task.targetDisplayName() : task.targetId());
+        String syntheticMsgId = "transfer-" + task.transferId() + "-" + task.direction().name();
+
+        ChatMessage fileMsg = new ChatMessage(
+                syntheticMsgId,
+                task.targetId(),
+                task.groupTransfer(),
+                senderId,
+                senderName,
+                task.zippedFolder() ? MessageType.FOLDER_ZIP : MessageType.FILE,
+                null,
+                task.sourceOrTargetPath(),
+                task.fileName(),
+                task.totalBytes(),
+                0,
+                task.transferId(),
+                task.updatedAt() != null ? task.updatedAt() : Instant.now()
+        );
+        recordAndPublish(fileMsg);
     }
 
     // ------------------------------------------------------------------ outbound API

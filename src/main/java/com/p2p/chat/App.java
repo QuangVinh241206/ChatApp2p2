@@ -17,6 +17,7 @@ import java.util.Objects;
 public class App extends Application {
 
     private ServiceRegistry services;
+    private MainController controller;
 
     @Override
     public void start(Stage primaryStage) throws IOException {
@@ -30,7 +31,7 @@ public class App extends Application {
         ));
         Parent root = loader.load();
 
-        MainController controller = loader.getController();
+        controller = loader.getController();
         controller.initServices(services);
 
         Scene scene = new Scene(root, 1280, 800);
@@ -50,6 +51,9 @@ public class App extends Application {
 
     @Override
     public void stop() {
+        if (controller != null) {
+            controller.shutdown();
+        }
         if (services != null) {
             services.shutdownAll();
         }

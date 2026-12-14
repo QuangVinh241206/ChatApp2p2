@@ -201,15 +201,17 @@ public final class LocalRadarPane extends VBox {
                 endpointLbl.getStyleClass().add("muted-text");
                 info.getChildren().addAll(nameRow, endpointLbl);
 
-                long rtt = Math.max(0, peer.rttLatencyMs());
-                Label latencyBadge = new Label(rtt + " ms");
+                long rtt = peer.rttLatencyMs();
+                Label latencyBadge = new Label(rtt < 0 ? "—" : (rtt + " ms"));
                 latencyBadge.getStyleClass().add("latency-pill");
-                if (rtt < 30) {
-                    latencyBadge.getStyleClass().add("latency-good");
-                } else if (rtt < 100) {
-                    latencyBadge.getStyleClass().add("latency-medium");
-                } else {
-                    latencyBadge.getStyleClass().add("latency-high");
+                if (rtt >= 0) {
+                    if (rtt < 30) {
+                        latencyBadge.getStyleClass().add("latency-good");
+                    } else if (rtt < 100) {
+                        latencyBadge.getStyleClass().add("latency-medium");
+                    } else {
+                        latencyBadge.getStyleClass().add("latency-high");
+                    }
                 }
 
                 Button chatBtn = new Button("Chat");
@@ -348,9 +350,11 @@ public final class LocalRadarPane extends VBox {
             double py = pos[1];
             boolean isHovered = peer.peerId().equals(hoveredPeerId);
 
-            Color blipColor = peer.rttLatencyMs() < 30
+            Color blipColor = peer.rttLatencyMs() < 0
+                    ? Color.web("#38BDF8")
+                    : (peer.rttLatencyMs() < 30
                     ? Color.web("#22C55E")
-                    : (peer.rttLatencyMs() < 100 ? Color.web("#F59E0B") : Color.web("#EF4444"));
+                    : (peer.rttLatencyMs() < 100 ? Color.web("#F59E0B") : Color.web("#EF4444")));
 
             gc.setFill(Color.rgb(
                     (int) (blipColor.getRed() * 255),
@@ -371,7 +375,8 @@ public final class LocalRadarPane extends VBox {
 
             gc.setFill(textColor);
             gc.setFont(Font.font("Inter", FontWeight.SEMI_BOLD, 11));
-            gc.fillText(peer.displayName() + " (" + peer.rttLatencyMs() + "ms)", px, py - 12);
+            String rttLabel = peer.rttLatencyMs() < 0 ? "—" : (peer.rttLatencyMs() + "ms");
+            gc.fillText(peer.displayName() + " (" + rttLabel + ")", px, py - 12);
         }
     }
 
@@ -382,8 +387,9 @@ public final class LocalRadarPane extends VBox {
             hoveredPeerId = hit != null ? hit.peerId() : null;
             radarCanvas.setCursor(hit != null ? javafx.scene.Cursor.HAND : javafx.scene.Cursor.DEFAULT);
             if (hit != null) {
-                radarTooltip.setText(String.format("%s (%s:%d) • %d ms — Click to chat",
-                        hit.displayName(), hit.ipAddress(), hit.controlPort(), hit.rttLatencyMs()));
+                String rttLabel = hit.rttLatencyMs() < 0 ? "—" : (hit.rttLatencyMs() + " ms");
+                radarTooltip.setText(String.format("%s (%s:%d) • %s — Click to chat",
+                        hit.displayName(), hit.ipAddress(), hit.controlPort(), rttLabel));
             } else {
                 radarTooltip.setText("Local Radar");
             }

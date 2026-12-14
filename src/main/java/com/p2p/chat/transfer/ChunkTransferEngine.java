@@ -269,7 +269,17 @@ public final class ChunkTransferEngine implements AutoCloseable {
 
     public void resume(String transferId) {
         TransferSession session = sessions.get(transferId);
-        if (session == null || session.isTerminal()) {
+        if (session == null) {
+            return;
+        }
+        // Allow UI Resume button to retry a previously FAILED outbound send from its checkpoint
+        if (session.status == TransferStatus.FAILED && session.direction == TransferDirection.SEND) {
+            if (session.sourcePath != null && Files.exists(session.sourcePath)) {
+                startSendWithId(session.transferId, session.remotePeerId, session.groupTransfer, session.sourcePath);
+            }
+            return;
+        }
+        if (session.isTerminal()) {
             return;
         }
         session.setPaused(false);

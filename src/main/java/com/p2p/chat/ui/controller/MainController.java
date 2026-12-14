@@ -27,6 +27,7 @@ import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -336,14 +337,34 @@ public final class MainController {
         }));
 
         bus.subscribe(AppEvent.TransferUpdatedEvent.class, e -> Platform.runLater(() -> {
-            transfers.removeIf(t -> t.transferId().equals(e.task().transferId()));
-            transfers.addFirst(e.task());
-            services.getFileTransferService().getSwarmSnapshot(e.task().transferId())
-                    .ifPresent(swarmVisualizer::renderSnapshot);
+            FileTransferTask task = e.task();
+            upsertTransfer(task);
+
+            FileTransferTask selected = transferListView.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.transferId().equals(task.transferId())) {
+                services.getFileTransferService().getSwarmSnapshot(task.transferId())
+                        .ifPresent(swarmVisualizer::renderSnapshot);
+            }
+
+            if (task.status() == com.p2p.chat.model.TransferStatus.COMPLETED
+                    || task.status() == com.p2p.chat.model.TransferStatus.FAILED
+                    || task.status() == com.p2p.chat.model.TransferStatus.CANCELLED) {
+                historyPane.refresh();
+            }
         }));
 
-        bus.subscribe(AppEvent.SwarmSnapshotEvent.class, e -> Platform.runLater(() ->
-                swarmVisualizer.renderSnapshot(e.snapshot())));
+        bus.subscribe(AppEvent.SwarmSnapshotEvent.class, e -> Platform.runLater(() -> {
+            FileTransferTask selected = transferListView.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                if (selected.transferId().equals(e.snapshot().transferId())) {
+                    swarmVisualizer.renderSnapshot(e.snapshot());
+                }
+            } else if (!transfers.isEmpty() && transfers.getFirst().transferId().equals(e.snapshot().transferId())) {
+                swarmVisualizer.renderSnapshot(e.snapshot());
+            } else if (transfers.isEmpty()) {
+                swarmVisualizer.renderSnapshot(e.snapshot());
+            }
+        }));
 
         // Hydrate any already-discovered peers or groups
         List<PeerInfo> existingPeers = services.getDiscoveryService().getDiscoveredPeers();
@@ -361,6 +382,10 @@ public final class MainController {
         if (e.running()) {
             nodeStatusBadge.setText("P2P: Online");
             nodeStatusBadge.getStyleClass().add("online");
+            if (services != null) {
+                PeerInfo local = services.getP2pNodeService().getLocalPeer();
+                localPeerAddressLabel.setText(local.ipAddress() + ":" + local.controlPort());
+            }
         } else {
             nodeStatusBadge.setText("P2P: Offline");
             nodeStatusBadge.getStyleClass().add("offline");
@@ -370,6 +395,15 @@ public final class MainController {
         if (e.mongoConnected()) {
             mongoStatusBadge.setText("MongoDB: Connected");
             mongoStatusBadge.getStyleClass().add("online");
+            // Re-hydrate persisted groups & transfer history once MongoDB finishes connecting
+            if (services != null) {
+                services.getGroupService().getMyGroups().thenAccept(myGroups -> Platform.runLater(() -> {
+                    if (myGroups != null) {
+                        myGroups.forEach(this::upsertGroup);
+                    }
+                }));
+                historyPane.refresh();
+            }
         } else {
             mongoStatusBadge.setText("MongoDB: Offline");
             mongoStatusBadge.getStyleClass().add("warn");
@@ -377,15 +411,48 @@ public final class MainController {
     }
 
     private void upsertPeer(PeerInfo peer) {
-        peers.removeIf(p -> p.peerId().equals(peer.peerId()));
+        for (int i = 0; i < peers.size(); i++) {
+            if (peers.get(i).peerId().equals(peer.peerId())) {
+                peers.set(i, peer);
+                if (!activeIsGroup && peer.peerId().equals(activeConversationId)) {
+                    activeChatSubtitle.setText(formatPeerSubtitle(peer));
+                }
+                return;
+            }
+        }
         peers.add(peer);
         peerCountBadge.setText(String.valueOf(peers.size()));
     }
 
     private void upsertGroup(GroupRoom group) {
-        groups.removeIf(g -> g.groupId().equals(group.groupId()));
+        for (int i = 0; i < groups.size(); i++) {
+            if (groups.get(i).groupId().equals(group.groupId())) {
+                groups.set(i, group);
+                if (activeIsGroup && group.groupId().equals(activeConversationId)) {
+                    activeChatTitle.setText("Group — " + group.name());
+                    activeChatSubtitle.setText(group.memberPeerIds().size() + " members • Mesh P2P");
+                }
+                return;
+            }
+        }
         groups.add(group);
         groupCountBadge.setText(String.valueOf(groups.size()));
+    }
+
+    private void upsertTransfer(FileTransferTask task) {
+        for (int i = 0; i < transfers.size(); i++) {
+            if (transfers.get(i).transferId().equals(task.transferId())) {
+                transfers.set(i, task);
+                return;
+            }
+        }
+        transfers.addFirst(task);
+    }
+
+    private static String formatPeerSubtitle(PeerInfo peer) {
+        String rttText = peer.rttLatencyMs() < 0 ? "—" : (peer.rttLatencyMs() + " ms");
+        return String.format("%s:%d • RTT %s • %s",
+                peer.ipAddress(), peer.controlPort(), rttText, peer.status());
     }
 
     private void applySidebarFilter(String rawQuery) {
@@ -404,8 +471,7 @@ public final class MainController {
         peerListView.refresh();
         setGroupButtonVisible(false);
         activeChatTitle.setText("P2P Direct — " + peer.displayName());
-        activeChatSubtitle.setText(String.format("%s:%d • RTT %d ms • %s",
-                peer.ipAddress(), peer.controlPort(), peer.rttLatencyMs(), peer.status()));
+        activeChatSubtitle.setText(formatPeerSubtitle(peer));
         loadConversationHistory(activeConversationId);
         switchSection(NavSection.CHAT);
     }
@@ -508,10 +574,12 @@ public final class MainController {
         ipLbl.getStyleClass().add("muted-text");
         textCol.getChildren().addAll(nameLbl, ipLbl);
 
-        long rtt = Math.max(0, peer.rttLatencyMs());
-        Label rttBadge = new Label(rtt + "ms");
+        long rtt = peer.rttLatencyMs();
+        Label rttBadge = new Label(rtt < 0 ? "—" : (rtt + "ms"));
         rttBadge.getStyleClass().add("latency-pill");
-        rttBadge.getStyleClass().add(rtt < 30 ? "latency-good" : (rtt < 100 ? "latency-medium" : "latency-high"));
+        if (rtt >= 0) {
+            rttBadge.getStyleClass().add(rtt < 30 ? "latency-good" : (rtt < 100 ? "latency-medium" : "latency-high"));
+        }
 
         row.getChildren().addAll(avatar, textCol, rttBadge);
         int unread = unreadCounts.getOrDefault(peer.peerId(), 0);
@@ -598,6 +666,9 @@ public final class MainController {
         if (services == null || paths == null || paths.isEmpty()) {
             return;
         }
+        if (!ensureConversationSelected()) {
+            return;
+        }
         boolean hasFolder = paths.stream().anyMatch(Files::isDirectory);
         if (hasFolder) {
             Window owner = rootPane.getScene() != null ? rootPane.getScene().getWindow() : null;
@@ -606,7 +677,12 @@ public final class MainController {
                 return;
             }
         }
-        services.getFileTransferService().sendPaths(activeConversationId, activeIsGroup, paths);
+        services.getFileTransferService().sendPaths(activeConversationId, activeIsGroup, paths)
+                .whenComplete((tasks, err) -> {
+                    if (err != null) {
+                        Platform.runLater(() -> showWarning("File Transfer Error", extractErrorMessage(err)));
+                    }
+                });
     }
 
     @FXML
@@ -682,8 +758,17 @@ public final class MainController {
         if (text == null || text.isBlank()) {
             return;
         }
-        services.getChatService().sendText(activeConversationId, activeIsGroup, text.trim());
+        if (!ensureConversationSelected()) {
+            return;
+        }
+        String trimmed = text.trim();
         messageInput.clear();
+        services.getChatService().sendText(activeConversationId, activeIsGroup, trimmed)
+                .whenComplete((msg, err) -> {
+                    if (err != null) {
+                        Platform.runLater(() -> showWarning("Message Not Sent", extractErrorMessage(err)));
+                    }
+                });
     }
 
     @FXML
@@ -723,8 +808,13 @@ public final class MainController {
                 new FileChooser.ExtensionFilter("Image Files", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp")
         );
         File imageFile = chooser.showOpenDialog(chatDropContainer.getScene().getWindow());
-        if (imageFile != null) {
-            services.getChatService().sendImage(activeConversationId, activeIsGroup, imageFile.toPath());
+        if (imageFile != null && ensureConversationSelected()) {
+            services.getChatService().sendImage(activeConversationId, activeIsGroup, imageFile.toPath())
+                    .whenComplete((msg, err) -> {
+                        if (err != null) {
+                            Platform.runLater(() -> showWarning("Image Not Sent", extractErrorMessage(err)));
+                        }
+                    });
         }
     }
 
@@ -782,18 +872,70 @@ public final class MainController {
         }
         var voice = services.getVoiceService();
         if (!voice.isRecording()) {
-            voice.startRecording();
-            startVoiceTimerUi();
+            if (!ensureConversationSelected()) {
+                return;
+            }
+            try {
+                voice.startRecording();
+                startVoiceTimerUi();
+            } catch (Exception ex) {
+                showWarning("Microphone Unavailable", extractErrorMessage(ex));
+            }
         } else {
             stopVoiceTimerUi();
-            voice.stopRecording().thenAccept(recorded ->
+            voice.stopRecording().whenComplete((recorded, err) -> {
+                if (err != null) {
+                    Platform.runLater(() -> showWarning("Voice Recording Error", extractErrorMessage(err)));
+                    return;
+                }
+                if (recorded != null) {
                     services.getChatService().sendVoice(
                             activeConversationId,
                             activeIsGroup,
                             recorded.audioFilePath(),
                             recorded.durationSeconds()
-                    ));
+                    ).whenComplete((msg, sendErr) -> {
+                        if (sendErr != null) {
+                            Platform.runLater(() -> showWarning("Voice Not Sent", extractErrorMessage(sendErr)));
+                        }
+                    });
+                }
+            });
         }
+    }
+
+    public void shutdown() {
+        stopVoiceTimerUi();
+        localRadarPane.stopAnimation();
+        mediaPreviewPane.disposeMediaPlayer();
+    }
+
+    private boolean ensureConversationSelected() {
+        if (activeConversationId == null || activeConversationId.isBlank() || "local-sandbox".equals(activeConversationId)) {
+            showWarning("No Recipient Selected",
+                    "Please select a peer from the Sidebar / Local Radar or open a Group first.");
+            return false;
+        }
+        return true;
+    }
+
+    private void showWarning(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        if (rootPane != null && rootPane.getScene() != null && rootPane.getScene().getWindow() != null) {
+            alert.initOwner(rootPane.getScene().getWindow());
+        }
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.show();
+    }
+
+    private static String extractErrorMessage(Throwable err) {
+        Throwable cause = err;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
     }
 
     @FXML

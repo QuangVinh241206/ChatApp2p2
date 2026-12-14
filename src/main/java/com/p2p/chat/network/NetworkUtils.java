@@ -79,25 +79,33 @@ public final class NetworkUtils {
     }
 
     /**
-     * All IPv4 broadcast addresses of active interfaces plus the limited broadcast 255.255.255.255.
-     * Sending to each subnet broadcast is needed on Windows, where 255.255.255.255 often leaves via one adapter only.
+     * All IPv4 broadcast addresses of active physical interfaces plus the limited broadcast 255.255.255.255.
+     * Filters out virtual/VPN adapters (VMware, WSL, Hyper-V, Docker) when physical adapters exist so peers
+     * on Windows do not bounce between multiple virtual subnet IPs.
      */
     public static Set<InetAddress> findBroadcastAddresses() {
-        Set<InetAddress> result = new LinkedHashSet<>();
+        Set<InetAddress> physical = new LinkedHashSet<>();
+        Set<InetAddress> virtual = new LinkedHashSet<>();
         try {
             for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!nic.isUp() || nic.isLoopback()) {
                     continue;
                 }
+                boolean isVirtual = nic.isVirtual() || looksVirtual(nic);
                 for (InterfaceAddress ia : nic.getInterfaceAddresses()) {
                     if (ia.getAddress() instanceof Inet4Address && ia.getBroadcast() != null) {
-                        result.add(ia.getBroadcast());
+                        if (isVirtual) {
+                            virtual.add(ia.getBroadcast());
+                        } else {
+                            physical.add(ia.getBroadcast());
+                        }
                     }
                 }
             }
         } catch (SocketException e) {
             log.warn("Cannot enumerate broadcast addresses: {}", e.getMessage());
         }
+        Set<InetAddress> result = physical.isEmpty() ? virtual : physical;
         try {
             result.add(InetAddress.getByAddress(new byte[]{(byte) 255, (byte) 255, (byte) 255, (byte) 255}));
         } catch (UnknownHostException ignored) {
