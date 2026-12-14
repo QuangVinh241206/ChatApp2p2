@@ -5,17 +5,29 @@ import com.p2p.chat.media.WavAudioRecorder;
 import com.p2p.chat.service.VoiceService;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
- * Concrete {@link VoiceService} delegating microphone capture to {@link WavAudioRecorder}.
+ * Concrete {@link VoiceService} delegating microphone capture to {@link WavAudioRecorder}
+ * with configured sample rate, duration cap, and size cap.
  */
 public final class DefaultVoiceService implements VoiceService {
 
+    private static final Executor VIRTUAL = task -> Thread.ofVirtual().name("p2p-voice-api").start(task);
+
     private final AppConfig config;
-    private final WavAudioRecorder recorder = new WavAudioRecorder();
+    private final WavAudioRecorder recorder;
 
     public DefaultVoiceService(AppConfig config) {
         this.config = config;
+        float sampleRate = config.getInt("media.voice.sample.rate", null, 16000);
+        int sampleBits = config.getInt("media.voice.sample.bits", null, 16);
+        int channels = config.getInt("media.voice.channels", null, 1);
+        int maxDurationSec = config.getInt("media.voice.max.duration.seconds", null,
+                WavAudioRecorder.DEFAULT_MAX_DURATION_SECONDS);
+        long maxBytes = config.getInt("media.voice.max.size.mb", null, 10) * 1024L * 1024L;
+
+        this.recorder = new WavAudioRecorder(sampleRate, sampleBits, channels, maxDurationSec, maxBytes);
     }
 
     @Override
@@ -35,7 +47,7 @@ public final class DefaultVoiceService implements VoiceService {
                 throw new IllegalStateException("No active voice recording.");
             }
             return new RecordedVoice(result.filePath(), result.durationSeconds());
-        });
+        }, VIRTUAL);
     }
 
     @Override

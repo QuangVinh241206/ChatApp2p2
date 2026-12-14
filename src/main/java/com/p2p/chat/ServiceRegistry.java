@@ -84,9 +84,14 @@ public final class ServiceRegistry {
         this.p2pNodeService = new DefaultP2pNodeService(
                 config, eventBus, identity, tcpServer, connectionManager, mongoConnectionManager);
         this.discoveryService = new DefaultDiscoveryService(udpRadar, peerDirectory);
-        this.chatService = new DefaultChatService(p2pNodeService, eventBus);
-        this.fileTransferService = new DefaultFileTransferService(chunkTransferEngine);
-        this.groupService = new DefaultGroupService(p2pNodeService, eventBus);
+
+        // ---- Phase 3 group, chat & voice services (Backend) ----
+        DefaultGroupService defaultGroupService = new DefaultGroupService(
+                p2pNodeService, eventBus, connectionManager, peerDirectory);
+        this.groupService = defaultGroupService;
+        this.chatService = new DefaultChatService(
+                config, p2pNodeService, eventBus, connectionManager, peerDirectory, defaultGroupService);
+        this.fileTransferService = new DefaultFileTransferService(chunkTransferEngine, defaultGroupService);
         this.historyService = new DefaultHistoryService();
         this.voiceService = new DefaultVoiceService(config);
     }

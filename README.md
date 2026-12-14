@@ -145,10 +145,10 @@ ChatApp2p2/
   - [x] Nâng cấp `OnTheFlyZipper` thành cơ chế streaming/buffered zip mượt có progress/cancel và giải nén an toàn chống Zip-Slip ở peer nhận (`transfer.auto.unzip.folders`) → `transfer/OnTheFlyZipper.java`.
   - [x] Triển khai **Pause / Resume & Auto-Recovery**: lưu BitSet các chunk đã nhận vào file checkpoint JSON + đồng bộ MongoDB `transfer_checkpoints`, gửi `TRANSFER_PAUSE`/`TRANSFER_RESUME`/`TRANSFER_CANCEL`, tự reconnect khi rớt mạng tạm thời theo `transfer.auto.recovery.backoff.ms` → `transfer/TransferCheckpointStore.java`, `network/protocol/TransferPayloads.java`.
   - [x] Cập nhật `SwarmMetricsTracker` + scheduler bắn `SwarmSnapshotEvent` mỗi 250ms cho Frontend vẽ Swarm Visualizer → `transfer/SwarmMetricsTracker.java`.
-- **Phase 3: Chat, Voice, Ảnh & Nhóm P2P**
-  - Hoàn thiện `DefaultChatService` truyền gói `CHAT_TEXT`, `CHAT_IMAGE`, `CHAT_VOICE` qua socket TCP P2P thật.
-  - Tinh chỉnh `WavAudioRecorder` (xử lý lỗi thiết bị micro, giới hạn dung lượng/thời lượng).
-  - Triển khai `DefaultGroupService`: đồng bộ nhóm (`GROUP_INVITE`, `GROUP_SYNC`, `GROUP_LEAVE`) và cơ chế fan-out gửi tin nhắn/file cho tất cả thành viên online trong nhóm.
+- **Phase 3: Chat, Voice, Ảnh & Nhóm P2P** ✅ *Hoàn thành*
+  - [x] Hoàn thiện `DefaultChatService` truyền/nhận gói `CHAT_TEXT`, `CHAT_IMAGE`, `CHAT_VOICE` trực tiếp qua socket TCP P2P thật (hỗ trợ cả 1-1 & nhóm, lưu media nhận an toàn, kiểm tra giới hạn dung lượng) → `service/impl/DefaultChatService.java`, `network/protocol/ChatPayloads.java`.
+  - [x] Tinh chỉnh `WavAudioRecorder` & `DefaultVoiceService` (xử lý lỗi micro, fallback định dạng PCM, tự dừng khi chạm giới hạn thời lượng `media.voice.max.duration.seconds` và dung lượng `media.voice.max.size.mb`, dọn file rỗng) → `media/WavAudioRecorder.java`.
+  - [x] Triển khai `DefaultGroupService`: đồng bộ nhóm (`GROUP_INVITE`, `GROUP_SYNC`, `GROUP_LEAVE`) và cơ chế fan-out gửi tin nhắn + truyền file nhóm qua `DefaultFileTransferService` cho tất cả thành viên online → `service/impl/DefaultGroupService.java`, `network/protocol/GroupPayloads.java`.
 - **Phase 4: MongoDB Persistence & Lịch sử**
   - Triển khai `ChatRepository`, `GroupRepository`, `TransferHistoryRepository` và `TransferCheckpointRepository` trên `MongoConnectionManager`.
   - Hoàn thiện `DefaultHistoryService` (tìm kiếm keyword, lọc theo `TransferDirection`/`TransferStatus`, xóa lịch sử, retry transfer lỗi).

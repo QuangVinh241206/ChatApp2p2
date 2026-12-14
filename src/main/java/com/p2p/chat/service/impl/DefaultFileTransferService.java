@@ -15,16 +15,23 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * Concrete Phase 2 implementation of {@link FileTransferService} backed by {@link ChunkTransferEngine}.
+ * Concrete Phase 2/3 implementation of {@link FileTransferService} backed by {@link ChunkTransferEngine}.
+ * Supports both 1-to-1 peer transfers and multi-peer group fan-out via {@link DefaultGroupService}.
  */
 public final class DefaultFileTransferService implements FileTransferService, AutoCloseable {
 
     private static final Executor VIRTUAL = task -> Thread.ofVirtual().name("file-transfer-api").start(task);
 
     private final ChunkTransferEngine engine;
+    private final DefaultGroupService groupService;
 
     public DefaultFileTransferService(ChunkTransferEngine engine) {
+        this(engine, null);
+    }
+
+    public DefaultFileTransferService(ChunkTransferEngine engine, DefaultGroupService groupService) {
         this.engine = Objects.requireNonNull(engine, "engine");
+        this.groupService = groupService;
     }
 
     @Override
@@ -34,9 +41,25 @@ public final class DefaultFileTransferService implements FileTransferService, Au
             if (paths == null || paths.isEmpty()) {
                 return created;
             }
+            List<String> recipientPeerIds;
+            if (isGroup) {
+                if (groupService == null) {
+                    throw new IllegalStateException("Group service is not configured for group file transfers");
+                }
+                recipientPeerIds = groupService.getRemoteMemberPeerIds(targetId);
+                if (recipientPeerIds.isEmpty()) {
+                    throw new IllegalArgumentException("Group has no remote members or does not exist: " + targetId);
+                }
+            } else {
+                recipientPeerIds = List.of(targetId);
+            }
+
             for (Path path : paths) {
-                if (path != null && Files.exists(path)) {
-                    created.add(engine.startSend(targetId, isGroup, path));
+                if (path == null || !Files.exists(path)) {
+                    continue;
+                }
+                for (String peerId : recipientPeerIds) {
+                    created.add(engine.startSend(peerId, isGroup, path));
                 }
             }
             return created;
