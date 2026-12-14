@@ -13,6 +13,8 @@ import com.p2p.chat.ui.component.HistoryPane;
 import com.p2p.chat.ui.component.LiveMediaPreviewPane;
 import com.p2p.chat.ui.component.LocalRadarPane;
 import com.p2p.chat.ui.component.ManualConnectDialog;
+import com.p2p.chat.ui.component.MessengerIconFactory;
+import com.p2p.chat.ui.component.MessengerIconPicker;
 import com.p2p.chat.ui.component.SettingsPane;
 import com.p2p.chat.ui.component.SwarmVisualizerView;
 import com.p2p.chat.ui.component.TransferCardCell;
@@ -137,6 +139,10 @@ public final class MainController {
     @FXML
     private Button recordVoiceButton;
     @FXML
+    private Button emojiPickerButton;
+    @FXML
+    private Button quickLikeButton;
+    @FXML
     private HBox voiceRecordingBar;
     @FXML
     private Circle recordingDot;
@@ -169,6 +175,7 @@ public final class MainController {
     private Timeline voiceTimerTimeline;
     private Timeline voiceWaveTimeline;
     private int voiceElapsedSeconds = 0;
+    private MessengerIconPicker iconPicker;
 
     @FXML
     public void initialize() {
@@ -176,6 +183,7 @@ public final class MainController {
         setupSidebarLists();
         setupChatAndTransferLists();
         setupLocalRadar();
+        setupMessengerIcons();
         historyContainer.getChildren().setAll(historyPane);
         settingsContainer.getChildren().setAll(settingsPane);
 
@@ -280,6 +288,30 @@ public final class MainController {
                         .ifPresent(swarmVisualizer::renderSnapshot);
             }
         });
+    }
+
+    private void setupMessengerIcons() {
+        if (emojiPickerButton != null) {
+            emojiPickerButton.setGraphic(MessengerIconFactory.createIcon("😂", 18));
+        }
+        if (quickLikeButton != null) {
+            quickLikeButton.setGraphic(MessengerIconFactory.createIcon("👍", 18));
+        }
+        iconPicker = new MessengerIconPicker(
+                token -> {
+                    int caret = messageInput.getCaretPosition();
+                    String cur = messageInput.getText() == null ? "" : messageInput.getText();
+                    String next = cur.substring(0, caret) + token + cur.substring(caret);
+                    messageInput.setText(next);
+                    messageInput.positionCaret(caret + token.length());
+                    messageInput.requestFocus();
+                },
+                token -> {
+                    if (services != null) {
+                        services.getChatService().sendText(activeConversationId, activeIsGroup, token);
+                    }
+                }
+        );
     }
 
     private void setupLocalRadar() {
@@ -671,6 +703,20 @@ public final class MainController {
                 found.forEach(this::upsertPeer);
             }
         }));
+    }
+
+    @FXML
+    private void onToggleIconPicker() {
+        if (iconPicker != null && emojiPickerButton != null) {
+            iconPicker.showAbove(emojiPickerButton);
+        }
+    }
+
+    @FXML
+    private void onSendQuickLike() {
+        if (services != null) {
+            services.getChatService().sendText(activeConversationId, activeIsGroup, "👍");
+        }
     }
 
     @FXML

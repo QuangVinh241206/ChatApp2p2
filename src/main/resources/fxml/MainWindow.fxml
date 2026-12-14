@@ -241,11 +241,21 @@
                                     <FontIcon iconLiteral="fth-mic" iconSize="15"/>
                                 </graphic>
                             </Button>
+                            <Button fx:id="emojiPickerButton" onAction="#onToggleIconPicker" styleClass="secondary-button" accessibleText="Messenger Icons">
+                                <tooltip>
+                                    <Tooltip text="Messenger Icons"/>
+                                </tooltip>
+                            </Button>
                             <TextField fx:id="messageInput"
                                        promptText="Type a P2P message or drop files / folders anywhere..."
                                        onAction="#onSendText"
                                        styleClass="search-field"
                                        HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="quickLikeButton" onAction="#onSendQuickLike" styleClass="icon-button" accessibleText="Send Like">
+                                <tooltip>
+                                    <Tooltip text="Send Like"/>
+                                </tooltip>
+                            </Button>
                             <Button text="Send" onAction="#onSendText" styleClass="primary-button">
                                 <graphic>
                                     <FontIcon iconLiteral="fth-send" iconSize="15"/>

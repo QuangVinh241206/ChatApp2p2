@@ -19,6 +19,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -29,6 +31,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -93,7 +97,14 @@ public final class ChatBubbleCell extends ListCell<ChatMessage> {
 
         VBox bubble = new VBox(6);
         bubble.setMaxWidth(440);
-        bubble.getStyleClass().addAll("chat-bubble", isSelf ? "chat-bubble-self" : "chat-bubble-peer");
+
+        List<String> iconOnlyTokens = msg.type() == MessageType.TEXT ? parseIconOnlyTokens(msg.textContent()) : List.of();
+        boolean isBigIconBubble = !iconOnlyTokens.isEmpty() && iconOnlyTokens.size() <= 3;
+        if (isBigIconBubble) {
+            bubble.getStyleClass().add("chat-bubble-sticker");
+        } else {
+            bubble.getStyleClass().addAll("chat-bubble", isSelf ? "chat-bubble-self" : "chat-bubble-peer");
+        }
 
         // Header: sender name (for incoming) + timestamp
         HBox metaRow = new HBox(8);
@@ -106,16 +117,22 @@ public final class ChatBubbleCell extends ListCell<ChatMessage> {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Label timeLbl = new Label(TIME_FMT.format(msg.timestamp()));
-        timeLbl.getStyleClass().add(isSelf ? "bubble-time-self" : "muted-text");
+        timeLbl.getStyleClass().add(isSelf && !isBigIconBubble ? "bubble-time-self" : "muted-text");
         metaRow.getChildren().addAll(spacer, timeLbl);
         bubble.getChildren().add(metaRow);
 
         switch (msg.type()) {
             case TEXT -> {
-                Label textLbl = new Label(msg.textContent());
-                textLbl.setWrapText(true);
-                textLbl.getStyleClass().add(isSelf ? "bubble-text-self" : "bubble-text");
-                bubble.getChildren().add(textLbl);
+                if (isBigIconBubble) {
+                    HBox iconsRow = new HBox(8);
+                    iconsRow.setAlignment(isSelf ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+                    for (String token : iconOnlyTokens) {
+                        iconsRow.getChildren().add(MessengerIconFactory.createIcon(token, 46));
+                    }
+                    bubble.getChildren().add(iconsRow);
+                } else {
+                    bubble.getChildren().add(buildRichTextContent(msg.textContent(), isSelf));
+                }
             }
             case IMAGE -> bubble.getChildren().add(buildImageContent(msg, isSelf));
             case VOICE -> bubble.getChildren().add(buildVoiceContent(msg, isSelf));
@@ -264,6 +281,80 @@ public final class ChatBubbleCell extends ListCell<ChatMessage> {
         actions.getChildren().addAll(previewBtn, openBtn);
         card.getChildren().addAll(top, actions);
         return card;
+    }
+
+    private javafx.scene.Node buildRichTextContent(String rawText, boolean isSelf) {
+        if (rawText == null || rawText.isEmpty()) {
+            return new Label("");
+        }
+        boolean hasAnyIcon = MessengerIconFactory.getSupportedIcons().stream()
+                .anyMatch(def -> rawText.contains(def.token()));
+        if (!hasAnyIcon) {
+            Label textLbl = new Label(rawText);
+            textLbl.setWrapText(true);
+            textLbl.getStyleClass().add(isSelf ? "bubble-text-self" : "bubble-text");
+            return textLbl;
+        }
+
+        TextFlow flow = new TextFlow();
+        int idx = 0;
+        StringBuilder textBuf = new StringBuilder();
+        while (idx < rawText.length()) {
+            String matched = matchTokenAt(rawText, idx);
+            if (matched != null) {
+                if (!textBuf.isEmpty()) {
+                    flow.getChildren().add(createStyledText(textBuf.toString(), isSelf));
+                    textBuf.setLength(0);
+                }
+                flow.getChildren().add(MessengerIconFactory.createIcon(matched, 20));
+                idx += matched.length();
+            } else {
+                textBuf.append(rawText.charAt(idx));
+                idx++;
+            }
+        }
+        if (!textBuf.isEmpty()) {
+            flow.getChildren().add(createStyledText(textBuf.toString(), isSelf));
+        }
+        return flow;
+    }
+
+    private Text createStyledText(String content, boolean isSelf) {
+        Text t = new Text(content);
+        t.getStyleClass().add(isSelf ? "bubble-text-self-fill" : "bubble-text-fill");
+        return t;
+    }
+
+    private List<String> parseIconOnlyTokens(String rawText) {
+        if (rawText == null || rawText.isBlank()) {
+            return List.of();
+        }
+        List<String> tokens = new ArrayList<>();
+        int idx = 0;
+        while (idx < rawText.length()) {
+            char ch = rawText.charAt(idx);
+            if (Character.isWhitespace(ch)) {
+                idx++;
+                continue;
+            }
+            String matched = matchTokenAt(rawText, idx);
+            if (matched == null) {
+                return List.of();
+            }
+            tokens.add(matched);
+            idx += matched.length();
+        }
+        return tokens;
+    }
+
+    private String matchTokenAt(String text, int index) {
+        for (var def : MessengerIconFactory.getSupportedIcons()) {
+            String token = def.token();
+            if (text.startsWith(token, index)) {
+                return token;
+            }
+        }
+        return null;
     }
 
     private void disposeVoicePlayer() {

@@ -569,3 +569,40 @@
 .dense-table .table-row-cell {
     -fx-cell-size: 34px;
 }
+
+/* ======================== MESSENGER ICONS & PICKER ================= */
+.chat-bubble-sticker {
+    -fx-background-color: transparent;
+    -fx-padding: 4 6 4 6;
+}
+
+.bubble-text-fill {
+    -fx-fill: -app-fg;
+    -fx-font-size: 13px;
+}
+
+.bubble-text-self-fill {
+    -fx-fill: #FFFFFF;
+    -fx-font-size: 13px;
+}
+
+.icon-picker-popup {
+    -fx-background-color: -app-surface;
+    -fx-border-color: -app-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+}
+
+.icon-picker-tile {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-cursor: hand;
+}
+
+.icon-picker-tile:hover {
+    -fx-background-color: -app-muted;
+}
